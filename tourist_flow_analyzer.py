@@ -47,45 +47,40 @@ COLOR_SCHEME = {
 
 # ==================== 字体配置 ====================
 
-def setup_chinese_font():
-    """配置中文字体支持 - 强制使用系统中文字体"""
+def setup_chinese_font(apply_style_after=False):
+    """配置中文字体支持 - 强制使用系统中文字体
     
-    # 清除之前的字体设置
-    plt.rcdefaults()
-    
-    # 强制设置中文字体 - 按优先级尝试
-    chinese_fonts = ['SimHei', 'Microsoft YaHei', 'SimSun', 'NSimSun', 'FangSong', 'KaiTi']
+    Args:
+        apply_style_after: 是否在设置字体后应用样式（避免样式覆盖字体）
+    """
+    # 强制设置中文字体 - 按优先级尝试（Windows平台常用中文字体）
+    chinese_fonts = [
+        'Microsoft YaHei', 'SimHei', 'SimSun', 'NSimSun', 
+        'FangSong', 'KaiTi', 'Arial Unicode MS', 'DejaVu Sans'
+    ]
     
     # 找到第一个可用的中文字体
     available_font = None
-    for font in fm.fontManager.ttflist:
-        if font.name in chinese_fonts:
-            available_font = font.name
+    for font_name in chinese_fonts:
+        for font in fm.fontManager.ttflist:
+            if font.name == font_name:
+                available_font = font_name
+                break
+        if available_font:
             break
     
-    if available_font:
-        # 强制设置所有字体相关参数
-        plt.rcParams['font.sans-serif'] = [available_font, 'DejaVu Sans']
-        plt.rcParams['font.family'] = 'sans-serif'
-        plt.rcParams['axes.unicode_minus'] = False
-        
-        # 设置全局字体大小
-        plt.rcParams['font.size'] = 11
-        plt.rcParams['axes.titlesize'] = 14
-        plt.rcParams['axes.labelsize'] = 12
-        plt.rcParams['xtick.labelsize'] = 10
-        plt.rcParams['ytick.labelsize'] = 10
-        plt.rcParams['legend.fontsize'] = 10
-        
-        print(f"✓ 成功设置中文字体: {available_font}")
-    else:
-        print("⚠ 警告: 未找到合适的中文字体，图表中的中文可能显示为方框")
-        print("  建议安装: SimHei (黑体) 或 Microsoft YaHei (微软雅黑)")
+    # 关键修复：即使没有找到特定中文字体，也要强制设置以下参数
+    # 这是避免中文显示为方框的核心设置
+    if not available_font:
+        available_font = 'Microsoft YaHei'  # 回退默认值
     
-    # 设置全局图表参数
+    # 强制设置所有字体相关参数（必须在 style.use 之后执行！）
+    plt.rcParams['font.sans-serif'] = [available_font] + chinese_fonts
+    plt.rcParams['font.family'] = 'sans-serif'
+    plt.rcParams['axes.unicode_minus'] = False
+    
+    # 强制设置图表参数（覆盖seaborn样式）
     plt.rcParams['figure.dpi'] = 150
-    plt.rcParams['savefig.dpi'] = 150
-    plt.rcParams['figure.autolayout'] = True
     plt.rcParams['savefig.dpi'] = 150
     plt.rcParams['font.size'] = 11
     plt.rcParams['axes.titlesize'] = 14
@@ -93,7 +88,8 @@ def setup_chinese_font():
     plt.rcParams['xtick.labelsize'] = 10
     plt.rcParams['ytick.labelsize'] = 10
     plt.rcParams['legend.fontsize'] = 10
-    plt.rcParams['figure.autolayout'] = True
+    
+    print(f"✓ 中文字体配置完成: {available_font}")
 
 
 # ==================== 数据加载与处理 ====================
@@ -613,9 +609,37 @@ class Visualizer:
         # 确保输出目录存在
         os.makedirs(output_dir, exist_ok=True)
         
-        # 设置图表样式
+        # 设置图表样式 - 关键：先加载样式，再设置字体！！！
+        # plt.style.use() 会重置 rcParams，所以必须先加载样式
         plt.style.use('seaborn-v0_8-whitegrid')
+        
+        # 关键修复：加载样式后立即重新设置中文字体！！！
+        # 这是解决中文显示为方框的核心
+        self._setup_chinese_font_for_charts()
+        
         self.colors = COLOR_SCHEME
+    
+    def _setup_chinese_font_for_charts(self):
+        """为图表单独设置中文字体（覆盖样式重置）"""
+        # 强制设置中文字体参数 - 覆盖样式带来的影响
+        chinese_fonts = ['Microsoft YaHei', 'SimHei', 'SimSun', 'DejaVu Sans']
+        
+        # 查找可用字体
+        available_font = 'Microsoft YaHei'  # 默认值
+        for font_name in chinese_fonts:
+            for font in fm.fontManager.ttflist:
+                if font.name == font_name:
+                    available_font = font_name
+                    break
+            if available_font == font_name:
+                break
+        
+        # 强制覆盖 rcParams
+        plt.rcParams['font.sans-serif'] = [available_font] + chinese_fonts
+        plt.rcParams['font.family'] = 'sans-serif'
+        plt.rcParams['axes.unicode_minus'] = False
+        plt.rcParams['figure.dpi'] = 150
+        plt.rcParams['savefig.dpi'] = 150
     
     def save_figure(self, filename, fig):
         """保存图表"""
