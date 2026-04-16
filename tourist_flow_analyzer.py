@@ -8,6 +8,11 @@
 
 import pandas as pd
 import numpy as np
+
+# 必须在导入pyplot之前设置后端
+import matplotlib
+matplotlib.use('Agg')  # 使用Agg后端，避免Qt后端的中文渲染问题
+
 import matplotlib.pyplot as plt
 import matplotlib.font_manager as fm
 from datetime import datetime
@@ -47,53 +52,78 @@ COLOR_SCHEME = {
 
 # ==================== 字体配置 ====================
 
+# 全局中文字体属性
+CHINESE_FONT_PROP = None
+
 def setup_chinese_font():
     """配置中文字体支持 - 强制使用系统中文字体"""
+    global CHINESE_FONT_PROP
     
     # 清除之前的字体设置
     plt.rcdefaults()
     
-    # 强制设置中文字体 - 按优先级尝试
-    chinese_fonts = ['SimHei', 'Microsoft YaHei', 'SimSun', 'NSimSun', 'FangSong', 'KaiTi']
+    # 尝试从系统字体目录加载中文字体文件
+    font_paths = [
+        (r'C:\Windows\Fonts\simhei.ttf', 'SimHei'),      # 黑体
+        (r'C:\Windows\Fonts\msyh.ttc', 'Microsoft YaHei'), # 微软雅黑
+        (r'C:\Windows\Fonts\simsun.ttc', 'SimSun'),      # 宋体
+        (r'C:\Windows\Fonts\Deng.ttf', 'DengXian'),      # 等线
+    ]
     
-    # 找到第一个可用的中文字体
-    available_font = None
-    for font in fm.fontManager.ttflist:
-        if font.name in chinese_fonts:
-            available_font = font.name
-            break
+    chinese_font_prop = None
+    chinese_font_name = None
     
-    if available_font:
-        # 强制设置所有字体相关参数
-        plt.rcParams['font.sans-serif'] = [available_font, 'DejaVu Sans']
-        plt.rcParams['font.family'] = 'sans-serif'
+    for font_path, expected_name in font_paths:
+        if os.path.exists(font_path):
+            try:
+                # 强制添加字体到管理器
+                fm.fontManager.addfont(font_path)
+                
+                # 创建字体属性
+                chinese_font_prop = fm.FontProperties(fname=font_path)
+                chinese_font_name = chinese_font_prop.get_name()
+                
+                print(f"✓ 成功加载中文字体: {chinese_font_name} ({font_path})")
+                break
+            except Exception as e:
+                print(f"⚠ 加载字体失败 {font_path}: {e}")
+                continue
+    
+    if chinese_font_name:
+        # 设置全局字体参数 - 使用字体名称
+        plt.rcParams['font.family'] = chinese_font_name
         plt.rcParams['axes.unicode_minus'] = False
-        
-        # 设置全局字体大小
-        plt.rcParams['font.size'] = 11
-        plt.rcParams['axes.titlesize'] = 14
-        plt.rcParams['axes.labelsize'] = 12
-        plt.rcParams['xtick.labelsize'] = 10
-        plt.rcParams['ytick.labelsize'] = 10
-        plt.rcParams['legend.fontsize'] = 10
-        
-        print(f"✓ 成功设置中文字体: {available_font}")
     else:
+        # 备用方案：使用字体名称
+        chinese_fonts = ['SimHei', 'Microsoft YaHei', 'SimSun', 'DengXian', 'Noto Sans SC']
+        available_fonts = set(f.name for f in fm.fontManager.ttflist)
+        
+        for font in chinese_fonts:
+            if font in available_fonts:
+                plt.rcParams['font.sans-serif'] = [font, 'DejaVu Sans']
+                plt.rcParams['font.family'] = 'sans-serif'
+                plt.rcParams['axes.unicode_minus'] = False
+                chinese_font_name = font
+                print(f"✓ 成功设置中文字体: {font}")
+                break
+    
+    if chinese_font_name is None:
         print("⚠ 警告: 未找到合适的中文字体，图表中的中文可能显示为方框")
         print("  建议安装: SimHei (黑体) 或 Microsoft YaHei (微软雅黑)")
+    
+    # 保存字体属性供后续使用
+    CHINESE_FONT_PROP = chinese_font_prop
     
     # 设置全局图表参数
     plt.rcParams['figure.dpi'] = 150
     plt.rcParams['savefig.dpi'] = 150
     plt.rcParams['figure.autolayout'] = True
-    plt.rcParams['savefig.dpi'] = 150
     plt.rcParams['font.size'] = 11
     plt.rcParams['axes.titlesize'] = 14
     plt.rcParams['axes.labelsize'] = 12
     plt.rcParams['xtick.labelsize'] = 10
     plt.rcParams['ytick.labelsize'] = 10
     plt.rcParams['legend.fontsize'] = 10
-    plt.rcParams['figure.autolayout'] = True
 
 
 # ==================== 数据加载与处理 ====================
