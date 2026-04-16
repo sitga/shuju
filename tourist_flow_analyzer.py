@@ -47,53 +47,57 @@ COLOR_SCHEME = {
 
 # ==================== 字体配置 ====================
 
+CHINESE_FONT = None
+
 def setup_chinese_font():
     """配置中文字体支持 - 强制使用系统中文字体"""
+    global CHINESE_FONT
     
-    # 清除之前的字体设置
     plt.rcdefaults()
     
-    # 强制设置中文字体 - 按优先级尝试
-    chinese_fonts = ['SimHei', 'Microsoft YaHei', 'SimSun', 'NSimSun', 'FangSong', 'KaiTi']
+    font_path = None
+    possible_paths = [
+        'C:/Windows/Fonts/simhei.ttf',
+        'C:/Windows/Fonts/msyh.ttc',
+        'C:/Windows/Fonts/simsun.ttc',
+        'C:/Windows/Fonts/simkai.ttf',
+        'C:/Windows/Fonts/simfang.ttf',
+    ]
     
-    # 找到第一个可用的中文字体
-    available_font = None
-    for font in fm.fontManager.ttflist:
-        if font.name in chinese_fonts:
-            available_font = font.name
+    for path in possible_paths:
+        if os.path.exists(path):
+            font_path = path
             break
     
-    if available_font:
-        # 强制设置所有字体相关参数
-        plt.rcParams['font.sans-serif'] = [available_font, 'DejaVu Sans']
+    if font_path:
+        CHINESE_FONT = fm.FontProperties(fname=font_path)
+        
         plt.rcParams['font.family'] = 'sans-serif'
+        plt.rcParams['font.sans-serif'] = ['SimHei']
         plt.rcParams['axes.unicode_minus'] = False
         
-        # 设置全局字体大小
-        plt.rcParams['font.size'] = 11
-        plt.rcParams['axes.titlesize'] = 14
-        plt.rcParams['axes.labelsize'] = 12
-        plt.rcParams['xtick.labelsize'] = 10
-        plt.rcParams['ytick.labelsize'] = 10
-        plt.rcParams['legend.fontsize'] = 10
-        
-        print(f"✓ 成功设置中文字体: {available_font}")
+        print(f"✓ 成功设置中文字体: {font_path}")
     else:
         print("⚠ 警告: 未找到合适的中文字体，图表中的中文可能显示为方框")
         print("  建议安装: SimHei (黑体) 或 Microsoft YaHei (微软雅黑)")
     
-    # 设置全局图表参数
-    plt.rcParams['figure.dpi'] = 150
-    plt.rcParams['savefig.dpi'] = 150
-    plt.rcParams['figure.autolayout'] = True
-    plt.rcParams['savefig.dpi'] = 150
     plt.rcParams['font.size'] = 11
     plt.rcParams['axes.titlesize'] = 14
     plt.rcParams['axes.labelsize'] = 12
     plt.rcParams['xtick.labelsize'] = 10
     plt.rcParams['ytick.labelsize'] = 10
     plt.rcParams['legend.fontsize'] = 10
+    plt.rcParams['figure.dpi'] = 150
+    plt.rcParams['savefig.dpi'] = 150
     plt.rcParams['figure.autolayout'] = True
+
+
+def get_chinese_font():
+    """获取中文字体属性对象"""
+    global CHINESE_FONT
+    if CHINESE_FONT is None:
+        setup_chinese_font()
+    return CHINESE_FONT
 
 
 # ==================== 数据加载与处理 ====================
@@ -609,11 +613,10 @@ class Visualizer:
         self.results = analysis_results
         self.output_dir = output_dir
         self.chart_files = []
+        self.font = get_chinese_font()
         
-        # 确保输出目录存在
         os.makedirs(output_dir, exist_ok=True)
         
-        # 设置图表样式
         plt.style.use('seaborn-v0_8-whitegrid')
         self.colors = COLOR_SCHEME
     
@@ -630,64 +633,61 @@ class Visualizer:
     def plot_flow_trend(self):
         """客流趋势折线图"""
         fig, axes = plt.subplots(2, 2, figsize=(18, 14))
-        fig.suptitle('景区客流趋势分析', fontsize=18, fontweight='bold', y=0.98)
+        fig.suptitle('景区客流趋势分析', fontsize=18, fontweight='bold', y=0.98, fontproperties=self.font)
         
-        # 1. 日客流趋势
-        ax1 = axes[0, 0]
         daily = self.results['flow_trend']['daily']
         
-        # 标记节假日
         holiday_dates = pd.to_datetime(HOLIDAYS)
         daily['is_holiday'] = daily['日期'].isin(holiday_dates)
         
+        ax1 = axes[0, 0]
         ax1.plot(daily['日期'], daily['客流量'], color=self.colors['primary'], linewidth=2, label='日客流量')
         
-        # 标记节假日点
         holiday_data = daily[daily['is_holiday']]
         if len(holiday_data) > 0:
             ax1.scatter(holiday_data['日期'], holiday_data['客流量'], 
                        color=self.colors['holiday'], s=80, zorder=5, label='节假日', edgecolors='white', linewidth=1)
         
-        ax1.set_title('日客流趋势（节假日标注）', fontsize=14, fontweight='bold', pad=15)
-        ax1.set_xlabel('日期', fontsize=12)
-        ax1.set_ylabel('客流量（人次）', fontsize=12)
-        ax1.legend(fontsize=11)
+        ax1.set_title('日客流趋势（节假日标注）', fontsize=14, fontweight='bold', pad=15, fontproperties=self.font)
+        ax1.set_xlabel('日期', fontsize=12, fontproperties=self.font)
+        ax1.set_ylabel('客流量（人次）', fontsize=12, fontproperties=self.font)
+        ax1.legend(fontsize=11, prop=self.font)
         ax1.tick_params(axis='x', rotation=45, labelsize=10)
         ax1.tick_params(axis='y', labelsize=10)
         ax1.grid(True, alpha=0.3)
         
-        # 2. 周客流分布
         ax2 = axes[0, 1]
         weekly = self.results['flow_trend']['weekly']
         colors_week = [self.colors['holiday'] if day in ['周六', '周日'] else self.colors['weekday'] 
                        for day in weekly.index]
         bars = ax2.bar(weekly.index, weekly.values, color=colors_week, edgecolor='white', width=0.6)
-        ax2.set_title('周客流分布', fontsize=14, fontweight='bold', pad=15)
-        ax2.set_xlabel('星期', fontsize=12)
-        ax2.set_ylabel('客流量（人次）', fontsize=12)
+        ax2.set_title('周客流分布', fontsize=14, fontweight='bold', pad=15, fontproperties=self.font)
+        ax2.set_xlabel('星期', fontsize=12, fontproperties=self.font)
+        ax2.set_ylabel('客流量（人次）', fontsize=12, fontproperties=self.font)
         ax2.tick_params(axis='both', labelsize=10)
+        for label in ax2.get_xticklabels():
+            label.set_fontproperties(self.font)
         
-        # 添加数值标签 - 增大间距
         for bar in bars:
             height = bar.get_height()
             ax2.text(bar.get_x() + bar.get_width()/2., height + max(weekly.values)*0.02,
-                    f'{int(height)}', ha='center', va='bottom', fontsize=11, fontweight='bold')
+                    f'{int(height)}', ha='center', va='bottom', fontsize=11, fontweight='bold', fontproperties=self.font)
         
-        # 3. 月客流对比
         ax3 = axes[1, 0]
         monthly = self.results['flow_trend']['monthly']
         bars = ax3.bar(monthly.index, monthly.values, color=self.colors['secondary'], edgecolor='white', width=0.5)
-        ax3.set_title('月度客流对比', fontsize=14, fontweight='bold', pad=15)
-        ax3.set_xlabel('月份', fontsize=12)
-        ax3.set_ylabel('客流量（人次）', fontsize=12)
+        ax3.set_title('月度客流对比', fontsize=14, fontweight='bold', pad=15, fontproperties=self.font)
+        ax3.set_xlabel('月份', fontsize=12, fontproperties=self.font)
+        ax3.set_ylabel('客流量（人次）', fontsize=12, fontproperties=self.font)
         ax3.tick_params(axis='both', labelsize=10)
+        for label in ax3.get_xticklabels():
+            label.set_fontproperties(self.font)
         
         for bar in bars:
             height = bar.get_height()
             ax3.text(bar.get_x() + bar.get_width()/2., height + max(monthly.values)*0.02,
-                    f'{int(height)}', ha='center', va='bottom', fontsize=11, fontweight='bold')
+                    f'{int(height)}', ha='center', va='bottom', fontsize=11, fontweight='bold', fontproperties=self.font)
         
-        # 4. 节假日vs工作日对比
         ax4 = axes[1, 1]
         holiday_comp = self.results['flow_trend']['holiday_comparison']
         x = range(len(holiday_comp))
@@ -699,19 +699,18 @@ class Visualizer:
         bars2 = ax4_twin.bar([i + width/2 for i in x], holiday_comp['消费金额'], width,
                             label='人均消费', color=self.colors['accent'], edgecolor='white')
         
-        ax4.set_title('节假日vs工作日对比', fontsize=14, fontweight='bold', pad=15)
-        ax4.set_xlabel('日期类型', fontsize=12)
-        ax4.set_ylabel('客流量（人次）', color=self.colors['primary'], fontsize=12)
-        ax4_twin.set_ylabel('人均消费（元）', color=self.colors['accent'], fontsize=12)
+        ax4.set_title('节假日vs工作日对比', fontsize=14, fontweight='bold', pad=15, fontproperties=self.font)
+        ax4.set_xlabel('日期类型', fontsize=12, fontproperties=self.font)
+        ax4.set_ylabel('客流量（人次）', color=self.colors['primary'], fontsize=12, fontproperties=self.font)
+        ax4_twin.set_ylabel('人均消费（元）', color=self.colors['accent'], fontsize=12, fontproperties=self.font)
         ax4.set_xticks(x)
-        ax4.set_xticklabels(holiday_comp.index, fontsize=11)
+        ax4.set_xticklabels(holiday_comp.index, fontsize=11, fontproperties=self.font)
         ax4.tick_params(axis='y', labelsize=10)
         ax4_twin.tick_params(axis='y', labelsize=10)
         
-        # 合并图例
         lines1, labels1 = ax4.get_legend_handles_labels()
         lines2, labels2 = ax4_twin.get_legend_handles_labels()
-        ax4.legend(lines1 + lines2, labels1 + labels2, loc='upper right', fontsize=10)
+        ax4.legend(lines1 + lines2, labels1 + labels2, loc='upper right', fontsize=10, prop=self.font)
         
         plt.tight_layout(rect=[0, 0, 1, 0.97])
         return self.save_figure('01_客流趋势分析.png', fig)
@@ -719,36 +718,33 @@ class Visualizer:
     def plot_time_and_attraction(self):
         """时段分布和景点热度图"""
         fig, axes = plt.subplots(1, 2, figsize=(18, 8))
-        fig.suptitle('客流时段分布与景点热度', fontsize=18, fontweight='bold', y=0.98)
+        fig.suptitle('客流时段分布与景点热度', fontsize=18, fontweight='bold', y=0.98, fontproperties=self.font)
         
-        # 1. 入园时段分布
         ax1 = axes[0]
         time_dist = self.results['time_distribution']['distribution']
         
-        # 使用渐变色
         colors_gradient = plt.cm.YlOrRd(np.linspace(0.3, 0.9, len(time_dist)))
         bars = ax1.barh(time_dist.index, time_dist.values, color=colors_gradient, edgecolor='white', height=0.6)
         
-        # 标记高峰
         peak_idx = time_dist.values.argmax()
         bars[peak_idx].set_color(self.colors['success'])
         bars[peak_idx].set_edgecolor('black')
         bars[peak_idx].set_linewidth(2)
         
-        ax1.set_title('入园时段分布（红色为高峰）', fontsize=14, fontweight='bold', pad=15)
-        ax1.set_xlabel('客流量（人次）', fontsize=12)
-        ax1.set_ylabel('时段', fontsize=12)
+        ax1.set_title('入园时段分布（红色为高峰）', fontsize=14, fontweight='bold', pad=15, fontproperties=self.font)
+        ax1.set_xlabel('客流量（人次）', fontsize=12, fontproperties=self.font)
+        ax1.set_ylabel('时段', fontsize=12, fontproperties=self.font)
         ax1.tick_params(axis='both', labelsize=10)
+        for label in ax1.get_yticklabels():
+            label.set_fontproperties(self.font)
         ax1.grid(True, alpha=0.3, axis='x')
         
-        # 添加数值标签 - 增大间距
         max_val = max(time_dist.values)
         for i, (bar, val) in enumerate(zip(bars, time_dist.values)):
             ax1.text(val + max_val*0.02, bar.get_y() + bar.get_height()/2,
                     f'{int(val)}', ha='left', va='center', fontsize=11,
-                    fontweight='bold' if i == peak_idx else 'normal')
+                    fontweight='bold' if i == peak_idx else 'normal', fontproperties=self.font)
         
-        # 2. 景点热度TOP8
         ax2 = axes[1]
         top_attractions = self.results['attraction_heat']['top_attractions'].head(8)
         
@@ -757,18 +753,17 @@ class Visualizer:
                        color=colors_bar, edgecolor='white', height=0.6)
         
         ax2.set_yticks(range(len(top_attractions)))
-        ax2.set_yticklabels(top_attractions.index, fontsize=11)
+        ax2.set_yticklabels(top_attractions.index, fontsize=11, fontproperties=self.font)
         ax2.invert_yaxis()
-        ax2.set_title('景点热度排行 TOP8', fontsize=14, fontweight='bold', pad=15)
-        ax2.set_xlabel('打卡次数', fontsize=12)
+        ax2.set_title('景点热度排行 TOP8', fontsize=14, fontweight='bold', pad=15, fontproperties=self.font)
+        ax2.set_xlabel('打卡次数', fontsize=12, fontproperties=self.font)
         ax2.tick_params(axis='x', labelsize=10)
         ax2.grid(True, alpha=0.3, axis='x')
         
-        # 添加数值标签 - 增大间距
         max_attr_val = max(top_attractions.values)
         for bar, val in zip(bars, top_attractions.values):
             ax2.text(val + max_attr_val*0.02, bar.get_y() + bar.get_height()/2,
-                    f'{int(val)}', ha='left', va='center', fontsize=11, fontweight='bold')
+                    f'{int(val)}', ha='left', va='center', fontsize=11, fontweight='bold', fontproperties=self.font)
         
         plt.tight_layout(rect=[0, 0, 1, 0.96])
         return self.save_figure('02_时段与景点热度.png', fig)
@@ -779,11 +774,9 @@ class Visualizer:
         
         top_provinces = self.results['source_province']['top_provinces'].head(10)
         
-        # 准备数据（TOP10 + 其他）
         values = top_provinces['游客数'].values
         labels = top_provinces.index.tolist()
         
-        # 计算其他
         total_visitors = self.results['source_province']['top_provinces']['游客数'].sum()
         other_count = total_visitors - values.sum()
         
@@ -791,30 +784,27 @@ class Visualizer:
             values = np.append(values, other_count)
             labels.append('其他省份')
         
-        # 配色
         colors_pie = plt.cm.Set3(np.linspace(0, 1, len(values)))
         
-        # 突出显示TOP3
         explode = [0.05 if i < 3 else 0 for i in range(len(values))]
         
         wedges, texts, autotexts = ax.pie(values, labels=labels, autopct='%1.1f%%',
                                           colors=colors_pie, explode=explode,
                                           shadow=True, startangle=90,
-                                          textprops={'fontsize': 11})
+                                          textprops={'fontsize': 11, 'fontproperties': self.font})
         
-        # 设置字体大小
         for text in texts:
             text.set_fontsize(12)
+            text.set_fontproperties(self.font)
         for autotext in autotexts:
             autotext.set_fontsize(11)
             autotext.set_fontweight('bold')
         
-        ax.set_title('游客来源省份分布 TOP10', fontsize=18, fontweight='bold', pad=20)
+        ax.set_title('游客来源省份分布 TOP10', fontsize=18, fontweight='bold', pad=20, fontproperties=self.font)
         
-        # 添加图例
         ax.legend(wedges, [f'{l} ({v}人)' for l, v in zip(labels, values)],
                  title="省份", loc="center left", bbox_to_anchor=(1, 0, 0.5, 1),
-                 fontsize=10, title_fontsize=12)
+                 fontsize=10, title_fontsize=12, prop=self.font)
         
         plt.tight_layout()
         return self.save_figure('03_游客来源分布.png', fig)
@@ -822,9 +812,8 @@ class Visualizer:
     def plot_consumption_analysis(self):
         """消费分析图表"""
         fig, axes = plt.subplots(2, 2, figsize=(18, 14))
-        fig.suptitle('游客消费行为分析', fontsize=18, fontweight='bold', y=0.98)
+        fig.suptitle('游客消费行为分析', fontsize=18, fontweight='bold', y=0.98, fontproperties=self.font)
         
-        # 1. 年龄段人均消费对比
         ax1 = axes[0, 0]
         age_cons = self.results['consumption']['age_consumption']
         age_order = ['18-24岁', '25-34岁', '35-44岁', '45-54岁', '55岁以上']
@@ -832,45 +821,43 @@ class Visualizer:
         
         bars = ax1.bar(age_cons_ordered.index, age_cons_ordered['人均消费'],
                       color=self.colors['primary'], edgecolor='white', width=0.6)
-        ax1.set_title('各年龄段人均消费对比', fontsize=14, fontweight='bold', pad=15)
-        ax1.set_xlabel('年龄段', fontsize=12)
-        ax1.set_ylabel('人均消费（元）', fontsize=12)
+        ax1.set_title('各年龄段人均消费对比', fontsize=14, fontweight='bold', pad=15, fontproperties=self.font)
+        ax1.set_xlabel('年龄段', fontsize=12, fontproperties=self.font)
+        ax1.set_ylabel('人均消费（元）', fontsize=12, fontproperties=self.font)
         ax1.tick_params(axis='both', labelsize=10)
+        for label in ax1.get_xticklabels():
+            label.set_fontproperties(self.font)
         ax1.grid(True, alpha=0.3, axis='y')
         
         max_val = max(age_cons_ordered['人均消费'])
         for bar in bars:
             height = bar.get_height()
             ax1.text(bar.get_x() + bar.get_width()/2., height + max_val*0.02,
-                    f'{height:.1f}', ha='center', va='bottom', fontsize=11, fontweight='bold')
+                    f'{height:.1f}', ha='center', va='bottom', fontsize=11, fontweight='bold', fontproperties=self.font)
         
-        # 2. 省份人均消费TOP10
         ax2 = axes[0, 1]
         prov_cons = self.results['consumption']['province_consumption'].head(10)
         
         colors_bar = plt.cm.RdYlGn(np.linspace(0.3, 0.9, len(prov_cons)))
         bars = ax2.barh(range(len(prov_cons)), prov_cons.values, color=colors_bar, height=0.6)
         ax2.set_yticks(range(len(prov_cons)))
-        ax2.set_yticklabels(prov_cons.index, fontsize=11)
+        ax2.set_yticklabels(prov_cons.index, fontsize=11, fontproperties=self.font)
         ax2.invert_yaxis()
-        ax2.set_title('来源省份人均消费 TOP10', fontsize=14, fontweight='bold', pad=15)
-        ax2.set_xlabel('人均消费（元）', fontsize=12)
+        ax2.set_title('来源省份人均消费 TOP10', fontsize=14, fontweight='bold', pad=15, fontproperties=self.font)
+        ax2.set_xlabel('人均消费（元）', fontsize=12, fontproperties=self.font)
         ax2.tick_params(axis='x', labelsize=10)
         ax2.grid(True, alpha=0.3, axis='x')
         
         max_prov_val = max(prov_cons.values)
         for bar, val in zip(bars, prov_cons.values):
             ax2.text(val + max_prov_val*0.02, bar.get_y() + bar.get_height()/2,
-                    f'{val:.1f}', ha='left', va='center', fontsize=11, fontweight='bold')
+                    f'{val:.1f}', ha='left', va='center', fontsize=11, fontweight='bold', fontproperties=self.font)
         
-        # 3. 消费与游玩时长散点图
         ax3 = axes[1, 0]
         df_sample = self.results.get('raw_data', pd.DataFrame())
         if len(df_sample) == 0:
-            # 如果没有原始数据，创建一个空的
-            ax3.text(0.5, 0.5, '数据不可用', ha='center', va='center', transform=ax3.transAxes, fontsize=12)
+            ax3.text(0.5, 0.5, '数据不可用', ha='center', va='center', transform=ax3.transAxes, fontsize=12, fontproperties=self.font)
         else:
-            # 按年龄分组配色
             age_colors = {'18-24岁': '#3498db', '25-34岁': '#2ecc71', 
                          '35-44岁': '#f39c12', '45-54岁': '#e74c3c', '55岁以上': '#9b59b6'}
             
@@ -880,20 +867,18 @@ class Visualizer:
                     ax3.scatter(group_data['游玩时长'], group_data['消费金额'],
                                c=age_colors[age_group], label=age_group, alpha=0.6, s=40)
             
-            ax3.set_xlabel('游玩时长（分钟）', fontsize=12)
-            ax3.set_ylabel('消费金额（元）', fontsize=12)
-            ax3.set_title('消费与游玩时长相关性（按年龄分组）', fontsize=14, fontweight='bold', pad=15)
-            ax3.legend(title='年龄段', loc='upper right', fontsize=10)
+            ax3.set_xlabel('游玩时长（分钟）', fontsize=12, fontproperties=self.font)
+            ax3.set_ylabel('消费金额（元）', fontsize=12, fontproperties=self.font)
+            ax3.set_title('消费与游玩时长相关性（按年龄分组）', fontsize=14, fontweight='bold', pad=15, fontproperties=self.font)
+            ax3.legend(title='年龄段', loc='upper right', fontsize=10, prop=self.font)
             ax3.tick_params(axis='both', labelsize=10)
             ax3.grid(True, alpha=0.3)
             
-            # 添加相关系数
             corr = self.results['consumption']['correlation']
             ax3.text(0.05, 0.95, f'相关系数: {corr:.3f}', transform=ax3.transAxes,
                     bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.5),
-                    verticalalignment='top', fontsize=11)
+                    verticalalignment='top', fontsize=11, fontproperties=self.font)
         
-        # 4. 消费等级分布
         ax4 = axes[1, 1]
         level_dist = self.results['consumption']['level_distribution']
         level_order = ['低消费', '中消费', '高消费', '超高消费']
@@ -905,11 +890,11 @@ class Visualizer:
                                           autopct='%1.1f%%',
                                           colors=colors_level[:len(level_dist_ordered)],
                                           startangle=90,
-                                          textprops={'fontsize': 12})
+                                          textprops={'fontsize': 12, 'fontproperties': self.font})
         for autotext in autotexts:
             autotext.set_fontsize(11)
             autotext.set_fontweight('bold')
-        ax4.set_title('游客消费等级分布', fontsize=14, fontweight='bold', pad=15)
+        ax4.set_title('游客消费等级分布', fontsize=14, fontweight='bold', pad=15, fontproperties=self.font)
         
         plt.tight_layout(rect=[0, 0, 1, 0.97])
         return self.save_figure('04_消费行为分析.png', fig)
@@ -917,17 +902,16 @@ class Visualizer:
     def plot_satisfaction_analysis(self):
         """满意度分析图表"""
         fig, axes = plt.subplots(2, 2, figsize=(18, 14))
-        fig.suptitle('游客满意度分析', fontsize=18, fontweight='bold', y=0.98)
+        fig.suptitle('游客满意度分析', fontsize=18, fontweight='bold', y=0.98, fontproperties=self.font)
         
-        # 1. 满意度评分分布直方图
         ax1 = axes[0, 0]
         sat_dist = self.results['satisfaction']['distribution']
         
         bars = ax1.bar(sat_dist.index, sat_dist.values, 
                       color=self.colors['primary'], edgecolor='white', width=0.5)
-        ax1.set_title('满意度评分分布', fontsize=14, fontweight='bold', pad=15)
-        ax1.set_xlabel('满意度评分', fontsize=12)
-        ax1.set_ylabel('游客数（人次）', fontsize=12)
+        ax1.set_title('满意度评分分布', fontsize=14, fontweight='bold', pad=15, fontproperties=self.font)
+        ax1.set_xlabel('满意度评分', fontsize=12, fontproperties=self.font)
+        ax1.set_ylabel('游客数（人次）', fontsize=12, fontproperties=self.font)
         ax1.set_xticks(sat_dist.index)
         ax1.tick_params(axis='both', labelsize=10)
         ax1.grid(True, alpha=0.3, axis='y')
@@ -936,9 +920,8 @@ class Visualizer:
         for bar in bars:
             height = bar.get_height()
             ax1.text(bar.get_x() + bar.get_width()/2., height + max_sat*0.02,
-                    f'{int(height)}', ha='center', va='bottom', fontsize=11, fontweight='bold')
+                    f'{int(height)}', ha='center', va='bottom', fontsize=11, fontweight='bold', fontproperties=self.font)
         
-        # 2. 满意度等级分布
         ax2 = axes[0, 1]
         level_dist = self.results['satisfaction']['level_distribution']
         level_order = ['非常满意', '满意', '一般', '不满意']
@@ -947,47 +930,46 @@ class Visualizer:
         colors_sat = ['#27ae60', '#2ecc71', '#f39c12', '#e74c3c']
         bars = ax2.bar(level_dist_ordered.index, level_dist_ordered.values,
                       color=colors_sat[:len(level_dist_ordered)], edgecolor='white', width=0.6)
-        ax2.set_title('满意度等级分布', fontsize=14, fontweight='bold', pad=15)
-        ax2.set_xlabel('满意度等级', fontsize=12)
-        ax2.set_ylabel('游客数（人次）', fontsize=12)
+        ax2.set_title('满意度等级分布', fontsize=14, fontweight='bold', pad=15, fontproperties=self.font)
+        ax2.set_xlabel('满意度等级', fontsize=12, fontproperties=self.font)
+        ax2.set_ylabel('游客数（人次）', fontsize=12, fontproperties=self.font)
         ax2.tick_params(axis='both', labelsize=10)
+        for label in ax2.get_xticklabels():
+            label.set_fontproperties(self.font)
         ax2.grid(True, alpha=0.3, axis='y')
         
         max_level = max(level_dist_ordered.values)
         for bar in bars:
             height = bar.get_height()
             ax2.text(bar.get_x() + bar.get_width()/2., height + max_level*0.02,
-                    f'{int(height)}', ha='center', va='bottom', fontsize=11, fontweight='bold')
+                    f'{int(height)}', ha='center', va='bottom', fontsize=11, fontweight='bold', fontproperties=self.font)
         
-        # 3. 高满意度游客特征
         ax3 = axes[1, 0]
         high_sat = self.results['satisfaction']['high_sat_features']
         
         metrics = ['平均游玩时长\n(分钟)', '人均消费\n(元)', '平均打卡\n景点数']
         values = [high_sat['avg_duration'], high_sat['avg_consumption'], high_sat['avg_attractions']]
         
-        # 归一化显示
         values_norm = [v/max(values)*100 for v in values]
         
         bars = ax3.bar(metrics, values_norm, color=[self.colors['primary'], 
                                                      self.colors['accent'], 
                                                      self.colors['secondary']],
                       width=0.5)
-        ax3.set_title(f'高满意度游客特征 (N={high_sat["count"]})', fontsize=14, fontweight='bold', pad=15)
-        ax3.set_ylabel('相对指标（归一化）', fontsize=12)
+        ax3.set_title(f'高满意度游客特征 (N={high_sat["count"]})', fontsize=14, fontweight='bold', pad=15, fontproperties=self.font)
+        ax3.set_ylabel('相对指标（归一化）', fontsize=12, fontproperties=self.font)
         ax3.tick_params(axis='both', labelsize=10)
+        for label in ax3.get_xticklabels():
+            label.set_fontproperties(self.font)
         ax3.grid(True, alpha=0.3, axis='y')
         
-        # 添加实际数值
         for bar, val in zip(bars, values):
             height = bar.get_height()
             ax3.text(bar.get_x() + bar.get_width()/2., height + 5,
-                    f'{val:.1f}', ha='center', va='bottom', fontsize=11, fontweight='bold')
+                    f'{val:.1f}', ha='center', va='bottom', fontsize=11, fontweight='bold', fontproperties=self.font)
         
-        # 4. 满意度与消费关系
         ax4 = axes[1, 1]
         
-        # 计算各满意度等级的平均消费
         df_sample = self.results.get('raw_data', pd.DataFrame())
         if len(df_sample) > 0:
             sat_consumption = df_sample.groupby('满意度等级')['消费金额'].mean()
@@ -997,19 +979,21 @@ class Visualizer:
             colors_line = ['#e74c3c', '#f39c12', '#2ecc71', '#27ae60']
             bars = ax4.bar(sat_consumption_ordered.index, sat_consumption_ordered.values,
                           color=colors_line[:len(sat_consumption_ordered)], width=0.6)
-            ax4.set_title('各满意度等级人均消费', fontsize=14, fontweight='bold', pad=15)
-            ax4.set_xlabel('满意度等级', fontsize=12)
-            ax4.set_ylabel('人均消费（元）', fontsize=12)
+            ax4.set_title('各满意度等级人均消费', fontsize=14, fontweight='bold', pad=15, fontproperties=self.font)
+            ax4.set_xlabel('满意度等级', fontsize=12, fontproperties=self.font)
+            ax4.set_ylabel('人均消费（元）', fontsize=12, fontproperties=self.font)
             ax4.tick_params(axis='both', labelsize=10)
+            for label in ax4.get_xticklabels():
+                label.set_fontproperties(self.font)
             ax4.grid(True, alpha=0.3, axis='y')
             
             max_cons = max(sat_consumption_ordered.values)
             for bar in bars:
                 height = bar.get_height()
                 ax4.text(bar.get_x() + bar.get_width()/2., height + max_cons*0.02,
-                        f'{height:.1f}', ha='center', va='bottom', fontsize=11, fontweight='bold')
+                        f'{height:.1f}', ha='center', va='bottom', fontsize=11, fontweight='bold', fontproperties=self.font)
         else:
-            ax4.text(0.5, 0.5, '数据不可用', ha='center', va='center', transform=ax4.transAxes, fontsize=12)
+            ax4.text(0.5, 0.5, '数据不可用', ha='center', va='center', transform=ax4.transAxes, fontsize=12, fontproperties=self.font)
         
         plt.tight_layout(rect=[0, 0, 1, 0.97])
         return self.save_figure('05_满意度分析.png', fig)
